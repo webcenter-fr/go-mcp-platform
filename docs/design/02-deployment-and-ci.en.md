@@ -78,7 +78,9 @@ Basic username, Basic password, bearer token and fixed reverse-proxy header
 values. All of them are file references in the rendered ConfigMap, and the
 family Secret holds only the configured values. The chart rejects a fixed
 `Authorization` header, partial Basic pairs, inline values combined with
-`existingSecret`, invalid or duplicate Secret keys, and more than 32 headers.
+`existingSecret`, and invalid or duplicate Secret keys. The header-count and
+size limits (at most 32 headers, 4096 bytes per value, 16384 combined bytes)
+are enforced when the process loads its configuration, not at render time.
 
 ## Helm chart
 

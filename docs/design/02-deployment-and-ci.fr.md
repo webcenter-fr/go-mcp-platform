@@ -81,8 +81,10 @@ instance : nom d'utilisateur Basic, mot de passe Basic, jeton bearer et valeurs
 d'en-têtes fixes de reverse proxy. Toutes sont des références de fichiers dans le
 ConfigMap rendu, et le Secret de la famille ne contient que les valeurs
 configurées. Le chart rejette un en-tête `Authorization` fixe, un couple Basic
-incomplet, des valeurs inline combinées à `existingSecret`, des clés de Secret
-invalides ou dupliquées, et plus de 32 en-têtes.
+incomplet, des valeurs inline combinées à `existingSecret`, et des clés de
+Secret invalides ou dupliquées. Les limites de nombre et de taille des en-têtes
+(au plus 32 en-têtes, 4096 octets par valeur, 16384 octets cumulés) sont
+appliquées au chargement de la configuration par le processus, pas au rendu.
 
 ## Chart Helm
 

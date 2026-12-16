@@ -336,7 +336,6 @@ separate `approval-requested` / `approval-granted` / `approval-denied` /
   authorization primitives.
 - [`libs/toolkit/confirm`](https://github.com/webcenter-fr/eino-ext/tree/main/libs/toolkit/confirm) — per-tool second layer
   (`RequireConfirmationCtx`).
-- [`pkg/servers`](../servers) — per-family MCP servers
-  (kubernetes, argocd, prometheus, grafana).
+- [`pkg/servers`](../servers) — all per-family MCP servers.
 - [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk) — the underlying
   SDK.

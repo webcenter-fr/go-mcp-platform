@@ -10,7 +10,7 @@ import (
 // Config is the top-level MCP server configuration.
 type Config struct {
 	// Server selects the tool family to expose.
-	Server string `mapstructure:"server" validate:"required,oneof=kubernetes argocd prometheus grafana developer" jsonschema:"(required) Tool family: kubernetes, argocd, prometheus or grafana"`
+	Server string `mapstructure:"server" validate:"required,oneof=kubernetes argocd prometheus grafana sparkhistory developer" jsonschema:"(required) Tool family: kubernetes, argocd, prometheus, grafana, sparkhistory or developer"`
 	// Transport is the MCP transport: stdio or http.
 	Transport string `mapstructure:"transport" validate:"omitempty,oneof=stdio http" jsonschema:"description=MCP transport: 'stdio' or 'http' (default 'stdio')"`
 	// Addr is the HTTP listen address for the MCP transport.
@@ -28,6 +28,8 @@ type Config struct {
 	Prometheus *InstanceFamily `mapstructure:"prometheus" validate:"omitempty" jsonschema:"description=Prometheus family configuration"`
 	// Grafana configures the Grafana family.
 	Grafana *InstanceFamily `mapstructure:"grafana" validate:"omitempty" jsonschema:"description=Grafana family configuration"`
+	// SparkHistory configures the Spark History Server family.
+	SparkHistory *SparkHistoryFamily `mapstructure:"sparkhistory" validate:"omitempty" jsonschema:"description=Spark History Server family configuration"`
 	// Developer configures the developer family.
 	Developer *DeveloperFamily `mapstructure:"developer" validate:"omitempty" jsonschema:"description=Developer family configuration"`
 	// Auth configures bearer-token authentication for the HTTP transport.
@@ -86,6 +88,69 @@ type InstanceEntry struct {
 	TLSSkipVerify bool `mapstructure:"tlsSkipVerify" jsonschema:"description=Disable TLS certificate verification"`
 	// DefaultTimeout is the default request timeout (Go duration).
 	DefaultTimeout string `mapstructure:"defaultTimeout" validate:"omitempty" jsonschema:"description=Default request timeout (Go duration, e.g. '30s')"`
+}
+
+// SparkHistoryFamily configures Spark History Server instances.
+type SparkHistoryFamily struct {
+	// Instances maps an instance name to its SHS connection settings.
+	Instances map[string]SparkHistoryInstanceEntry `mapstructure:"instances" validate:"required,min=1,dive,keys,required,max=128,endkeys" jsonschema:"(required) Spark History Server instances keyed by name"`
+}
+
+// SparkHistoryInstanceEntry configures one SHS instance with secret references.
+// Anonymous access is valid: every credential is optional, and Basic auth
+// requires both a username and a password.
+type SparkHistoryInstanceEntry struct {
+	// URL is the SHS root URL.
+	URL string `mapstructure:"url" validate:"required" jsonschema:"(required) SHS root URL; http/https, optional reverse-proxy prefix, no /api/v1 suffix, query, fragment, or userinfo"`
+
+	// UsernameFile is a file containing the Basic auth username.
+	UsernameFile string `mapstructure:"usernameFile" validate:"omitempty" jsonschema:"description=File containing the Basic auth username"`
+	// UsernameEnv is the environment variable containing the Basic auth username.
+	UsernameEnv string `mapstructure:"usernameEnv" validate:"omitempty" jsonschema:"description=Environment variable containing the Basic auth username"`
+	// Username is the resolved Basic auth username. Never set from YAML.
+	Username string `mapstructure:"-" json:"-" yaml:"-" validate:"-" jsonschema:"-"`
+	// PasswordFile is a file containing the Basic auth password.
+	PasswordFile string `mapstructure:"passwordFile" validate:"omitempty" jsonschema:"description=File containing the Basic auth password"`
+	// PasswordEnv is the environment variable containing the Basic auth password.
+	PasswordEnv string `mapstructure:"passwordEnv" validate:"omitempty" jsonschema:"description=Environment variable containing the Basic auth password"`
+	// Password is the resolved Basic auth password. Never set from YAML.
+	Password string `mapstructure:"-" json:"-" yaml:"-" validate:"-" jsonschema:"-"`
+
+	// TokenFile is a file containing the SHS bearer token.
+	TokenFile string `mapstructure:"tokenFile" validate:"omitempty" jsonschema:"description=File containing the SHS bearer token"`
+	// TokenEnv is the environment variable containing the SHS bearer token.
+	TokenEnv string `mapstructure:"tokenEnv" validate:"omitempty" jsonschema:"description=Environment variable containing the SHS bearer token"`
+	// BearerToken is the resolved bearer token. Never set from YAML. It takes
+	// precedence over Basic auth.
+	BearerToken string `mapstructure:"-" json:"-" yaml:"-" validate:"-" jsonschema:"-"`
+
+	// Headers are fixed reverse-proxy headers with secret-referenced values.
+	// Authorization is forbidden: use tokenFile/tokenEnv or Basic instead.
+	Headers map[string]SparkHistoryHeaderEntry `mapstructure:"headers" validate:"omitempty,max=32,dive,keys,required,max=128,endkeys" jsonschema:"description=Fixed reverse-proxy headers; values are file/environment secret references; Authorization is forbidden"`
+
+	// TLSSkipVerify disables SHS TLS certificate verification.
+	TLSSkipVerify bool `mapstructure:"tlsSkipVerify" validate:"omitempty" jsonschema:"description=Disable SHS TLS certificate verification (explicit insecure opt-in)"`
+	// Timeout is the per-request Go timeout.
+	Timeout string `mapstructure:"timeout" validate:"omitempty,duration" jsonschema:"description=Per-request Go timeout (default '30s', maximum '5m')"`
+	// MaxResponseBytes caps the uncompressed bytes per SHS response.
+	MaxResponseBytes int64 `mapstructure:"maxResponseBytes" validate:"omitempty,gte=65536,lte=67108864" jsonschema:"description=Maximum uncompressed bytes per SHS response (default 16777216)"`
+
+	// MaxPlanCharacters caps the runes per physical-plan view.
+	MaxPlanCharacters int `mapstructure:"maxPlanCharacters" validate:"omitempty,gte=1000,lte=1000000" jsonschema:"description=Maximum runes per physical-plan view (default 200000)"`
+	// MaxTextCharacters caps the runes for error, configuration and metric text.
+	MaxTextCharacters int `mapstructure:"maxTextCharacters" validate:"omitempty,gte=100,lte=100000" jsonschema:"description=Maximum runes for error/config/metric text (default 4000)"`
+	// MaxSQLNodes caps the SQL graph nodes returned per execution.
+	MaxSQLNodes int `mapstructure:"maxSQLNodes" validate:"omitempty,gte=1,lte=5000" jsonschema:"description=Maximum SQL graph nodes per execution (default 500)"`
+}
+
+// SparkHistoryHeaderEntry is one secret-valued fixed HTTP header.
+type SparkHistoryHeaderEntry struct {
+	// ValueFile is a file containing the header value.
+	ValueFile string `mapstructure:"valueFile" validate:"required_without=ValueEnv" jsonschema:"description=File containing the header value (required unless valueEnv)"`
+	// ValueEnv is the environment variable containing the header value.
+	ValueEnv string `mapstructure:"valueEnv" validate:"omitempty" jsonschema:"description=Environment variable containing the header value"`
+	// Value is the resolved header value. Never set from YAML.
+	Value string `mapstructure:"-" json:"-" yaml:"-" validate:"required" jsonschema:"-"`
 }
 
 // AuthConfig mirrors mcpserver.AuthConfig with secret references.

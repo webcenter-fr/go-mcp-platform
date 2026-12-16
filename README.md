@@ -1,8 +1,8 @@
 # go-mcp-platform
 
 A deployable MCP platform: one MCP server per eino tool family (Kubernetes,
-ArgoCD, Prometheus, Grafana, Developer) plus a standalone out-of-band
-human-approval service with an embedded Nuxt UI. It provides provider-based authentication
+ArgoCD, Prometheus, Grafana, Spark History Server, Developer) plus a standalone
+out-of-band human-approval service with an embedded Nuxt UI. It provides provider-based authentication
 (local static tokens + OIDC), granular RBAC, and signed-receipt approval for
 write tools.
 
@@ -18,7 +18,7 @@ Dependencies point inward and never reverse:
 cmd/  ->  internal/  ->  pkg/  ->  github.com/webcenter-fr/eino-ext
 ```
 
-- `cmd/mcp-server/` — deployable MCP server binary (one binary, five families).
+- `cmd/mcp-server/` — deployable MCP server binary (one binary, six families).
 - `cmd/approval-server/` — standalone approval-service binary.
 - `internal/serverconfig/` — YAML configuration and binary wiring.
 - `internal/approval/` — approval service, store backends and the embedded Nuxt
@@ -39,6 +39,7 @@ MCP server:
 ```bash
 go run ./cmd/mcp-server --server kubernetes --config config.yaml
 go run ./cmd/mcp-server --server grafana --config config.yaml --transport http
+go run ./cmd/mcp-server --server sparkhistory --config config.yaml --transport http
 go run ./cmd/mcp-server --server developer --config config.yaml --transport http
 ```
 
@@ -79,7 +80,9 @@ helm install go-mcp-platform helm/go-mcp-platform
 ```
 
 The chart defaults to read-only Kubernetes RBAC, authenticated MCP, and the
-file-backed approval store. `allowWrite` and `allowExec` are dangerous opt-ins.
+file-backed approval store. The Spark History Server family is disabled by
+default (`mcpServers.sparkhistory.enabled=false`); it is read-only, so it needs
+no approval credential. `allowWrite` and `allowExec` are dangerous opt-ins.
 The developer family is disabled by default (`mcpServers.developer.enabled=false`)
 because it needs a Dagger engine; in `sidecar` mode that engine is a privileged
 container in the same pod.

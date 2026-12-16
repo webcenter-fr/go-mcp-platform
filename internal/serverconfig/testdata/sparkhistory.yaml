@@ -1,0 +1,24 @@
+server: sparkhistory
+transport: http
+addr: ":8080"
+opsAddr: ":9090"
+log:
+  level: info
+  format: text
+sparkhistory:
+  instances:
+    prod:
+      url: https://spark-history.example.com/shs/
+      usernameFile: testdata/sparkhistory-username
+      passwordFile: testdata/sparkhistory-password
+      tokenFile: testdata/sparkhistory-token
+      headers:
+        X-Proxy-Tenant:
+          valueFile: testdata/sparkhistory-header
+      timeout: 45s
+      maxResponseBytes: 8388608
+      maxPlanCharacters: 120000
+      maxTextCharacters: 2000
+      maxSQLNodes: 250
+    open:
+      url: http://spark-history:18080

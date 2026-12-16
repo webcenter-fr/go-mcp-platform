@@ -9,7 +9,7 @@ Three container images are produced from one Go module:
 
 | Image | Entrypoint | Purpose |
 |---|---|---|
-| `go-mcp-platform/mcp` | `cmd/mcp-server` | One MCP server per tool family (`kubernetes`, `argocd`, `prometheus`, `grafana`, `developer`) |
+| `go-mcp-platform/mcp` | `cmd/mcp-server` | One MCP server per tool family (`kubernetes`, `argocd`, `prometheus`, `grafana`, `sparkhistory`, `developer`) |
 | `go-mcp-platform/approval` | `cmd/approval-server` | Out-of-band human approval service with the embedded Nuxt UI |
 | `go-mcp-platform/developer` | `cmd/mcp-server` | The developer family image; adds the pinned Dagger CLI required by the SDK's runner-host path |
 
@@ -26,6 +26,7 @@ graph LR
   client --> mcpArgo[argocd MCP]
   client --> mcpProm[prometheus MCP]
   client --> mcpGraf[grafana MCP]
+  client --> mcpSpark[sparkhistory MCP]
   client --> mcpDev[developer MCP StatefulSet]
 
   mcpK8s -->|write approval| approval[approval service]
@@ -40,9 +41,14 @@ graph LR
   mcpArgo -->|HTTPS| argo[(ArgoCD)]
   mcpProm -->|HTTPS| prom[(Prometheus)]
   mcpGraf -->|HTTPS| graf[(Grafana)]
+  mcpSpark -->|HTTPS, read-only| shs[(Spark History Server)]
   mcpDev -->|privileged sidecar| engine[(Dagger engine)]
   mcpDev -->|HTTPS| gh[(GitHub)]
 ```
+
+The `sparkhistory` family has **no approval edge**: every Spark History Server
+request is a read-only `GET`, so it is excluded from the approval graph and from
+the approval credential file.
 
 MCP Services are `ClusterIP` only. The unauthenticated operations port `9090`
 (`/healthz`, `/readyz`, `/metrics`) is never part of a Service or Ingress. The
@@ -66,6 +72,13 @@ only:
 
 The Helm chart mounts every secret as a read-only file. No secret is passed as
 an argument or an environment variable in the Kubernetes path.
+
+The `sparkhistory` family adds four optional secret categories per instance:
+Basic username, Basic password, bearer token and fixed reverse-proxy header
+values. All of them are file references in the rendered ConfigMap, and the
+family Secret holds only the configured values. The chart rejects a fixed
+`Authorization` header, partial Basic pairs, inline values combined with
+`existingSecret`, invalid or duplicate Secret keys, and more than 32 headers.
 
 ## Helm chart
 
@@ -109,6 +122,9 @@ The chart fails at render time when:
   workspace PVC.
 - Developer approval is enabled without `github.existingSecret` (which must
   contain an `approval-token` key) and `github.approvalTokenHash`.
+- `sparkhistory` has no instances, an instance without a `url`, a partial Basic
+  pair, an inline credential while `existingSecret` is set, a fixed
+  `Authorization` header, or a header entry without `value`/`valueKey`.
 
 ## CI pipeline
 
@@ -134,7 +150,12 @@ graph TD
 ```
 
 `Test` runs `go test` over the module and writes `coverage.out`; no external
-test binaries are needed. `Lint` installs
+test binaries are needed. `helm template` renders the default values and every
+fixture, fails the expected-failure guards, and then runs
+`scripts/check_helm_sparkhistory.sh`, which asserts the Spark History Server
+wiring (ConfigMap references and caps, generated or existing Secret, no inline
+value leak, common resources, no approval configuration, volume, credential or
+egress). Local `make helm-template` runs the same script. `Lint` installs
 `golangci-lint@v2.14.0` into `/usr/local/bin`, outside the cache-mounted
 `$GOPATH/bin`.
 

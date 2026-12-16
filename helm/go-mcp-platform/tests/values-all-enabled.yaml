@@ -79,3 +79,9 @@ mcpServers:
       prod:
         url: https://grafana.example.com
         token: grafana-token
+  sparkhistory:
+    enabled: true
+    instances:
+      prod:
+        url: https://spark-history.example.com/shs/
+        token: sparkhistory-token

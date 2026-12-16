@@ -104,3 +104,16 @@ func TestRunDeveloperStdio(t *testing.T) {
 	})
 	require.ErrorIs(t, err, context.Canceled)
 }
+
+func TestRunSparkHistoryStdio(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	// The fixture is anonymous and unreachable: stdio must start without a
+	// listener and without contacting the Spark History Server.
+	err := run(ctx, []string{
+		"mcp-server", "--config", "testdata/sparkhistory.yaml", "--server", "sparkhistory",
+		"--transport", "stdio", "--ops-addr", "not-an-address",
+	})
+	require.ErrorIs(t, err, context.Canceled)
+}

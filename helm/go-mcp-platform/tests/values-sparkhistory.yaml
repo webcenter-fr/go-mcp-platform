@@ -1,0 +1,44 @@
+# Generated-Secret mode: inline values become Secret data, never ConfigMap
+# entries. Kubernetes and approval are disabled to focus the assertions.
+mcp:
+  approval:
+    enabled: false
+approval:
+  enabled: false
+mcpServers:
+  kubernetes:
+    enabled: false
+  sparkhistory:
+    enabled: true
+    replicaCount: 2
+    instances:
+      prod:
+        url: https://spark-history.example.com/shs/
+        username: SHS_USER_SENTINEL
+        password: SHS_PASS_SENTINEL
+        token: SHS_TOKEN_SENTINEL
+        headers:
+          X-Proxy-Tenant:
+            value: SHS_HEADER_SENTINEL
+            valueKey: prod-tenant
+        tlsSkipVerify: true
+        timeout: 45s
+        maxResponseBytes: 8388608
+        maxPlanCharacters: 120000
+        maxTextCharacters: 2000
+        maxSQLNodes: 250
+      open:
+        url: http://spark-history:18080
+    ingress:
+      enabled: true
+      className: nginx
+      host: sparkhistory.example.com
+      tls:
+        enabled: true
+        secretName: sparkhistory-tls
+    podDisruptionBudget:
+      enabled: true
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi

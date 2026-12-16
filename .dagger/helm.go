@@ -38,7 +38,7 @@ helm template t . > /out/default.yaml
 for f in tests/values-*.yaml; do
   name=$(basename "$f" .yaml)
   case "$name" in
-    values-memory-multi-replica|values-file-no-persistence|values-oidc-no-secret|values-developer-local-network|values-developer-no-token)
+    values-memory-multi-replica|values-file-no-persistence|values-oidc-no-secret|values-developer-local-network|values-developer-no-token|values-sparkhistory-no-instances|values-sparkhistory-partial-basic|values-sparkhistory-authorization-header|values-sparkhistory-inline-with-existing-secret|values-sparkhistory-header-without-key)
       if helm template t . -f "$f" >/dev/null 2>&1; then
         echo "GUARD BROKEN: $f must fail" >&2
         exit 1
@@ -57,6 +57,7 @@ if helm template t . | grep -A3 'kind: ConfigMap' | grep -i -e token -e secret; 
   echo "SECRET LEAK in ConfigMap" >&2
   exit 1
 fi
+bash ../../scripts/check_helm_sparkhistory.sh .
 `
 	rendered, err := helm.HelmContainer().
 		WithExec([]string{"sh", "-c", script}).

@@ -207,6 +207,29 @@ Deploys the go-mcp-platform MCP servers and the standalone approval service.
 | `mcpServers.grafana.nodeSelector` | Grafana MCP node selector | `{}` |
 | `mcpServers.grafana.tolerations` | Grafana MCP tolerations | `[]` |
 | `mcpServers.grafana.affinity` | Grafana MCP affinity | `{}` |
+| `mcpServers.sparkhistory.enabled` | Enable the Spark History Server MCP server | `false` |
+| `mcpServers.sparkhistory.instances` | Spark History Server instances with Secret-backed credentials and header values | `{}` |
+| `mcpServers.sparkhistory.existingSecret` | Existing Secret containing optional usernames, passwords, tokens and header values | `` |
+| `mcpServers.sparkhistory.replicaCount` | Spark History Server MCP replica count | `1` |
+| `mcpServers.sparkhistory.service.type` | Spark History Server MCP Service type | `ClusterIP` |
+| `mcpServers.sparkhistory.service.port` | Spark History Server MCP Service port | `8080` |
+| `mcpServers.sparkhistory.ingress.enabled` | Enable the Spark History Server MCP Ingress | `false` |
+| `mcpServers.sparkhistory.ingress.className` | Ingress class name | `` |
+| `mcpServers.sparkhistory.ingress.host` | Ingress host | `` |
+| `mcpServers.sparkhistory.ingress.tls.enabled` | Enable Ingress TLS | `false` |
+| `mcpServers.sparkhistory.ingress.tls.secretName` | Ingress TLS secret name | `` |
+| `mcpServers.sparkhistory.ingress.annotations` | Ingress annotations | `{}` |
+| `mcpServers.sparkhistory.podDisruptionBudget.enabled` | Enable the Spark History Server MCP PDB | `false` |
+| `mcpServers.sparkhistory.podDisruptionBudget.minAvailable` | PDB minAvailable | `1` |
+| `mcpServers.sparkhistory.autoscaling.enabled` | Enable the Spark History Server MCP HPA | `false` |
+| `mcpServers.sparkhistory.autoscaling.minReplicas` | HPA minimum replicas | `1` |
+| `mcpServers.sparkhistory.autoscaling.maxReplicas` | HPA maximum replicas | `3` |
+| `mcpServers.sparkhistory.autoscaling.targetCPUUtilizationPercentage` | HPA CPU target | `80` |
+| `mcpServers.sparkhistory.resources` | Spark History Server MCP resource requests and limits | `{}` |
+| `mcpServers.sparkhistory.podAnnotations` | Spark History Server MCP pod annotations | `{}` |
+| `mcpServers.sparkhistory.nodeSelector` | Spark History Server MCP node selector | `{}` |
+| `mcpServers.sparkhistory.tolerations` | Spark History Server MCP tolerations | `[]` |
+| `mcpServers.sparkhistory.affinity` | Spark History Server MCP affinity | `{}` |
 | `mcpServers.developer.enabled` | Enable the developer MCP server (DANGEROUS: needs a Dagger engine) | `false` |
 | `mcpServers.developer.image.registry` | Developer image registry | `ghcr.io` |
 | `mcpServers.developer.image.repository` | Developer image repository | `webcenter-fr/go-mcp-platform/developer` |

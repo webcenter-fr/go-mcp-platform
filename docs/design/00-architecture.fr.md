@@ -78,6 +78,8 @@ La plateforme importe les paquets eino-ext suivants :
 | `components/tool/sparkhistory` | Famille d'outils Spark History Server (`sparkhistorytool.Configs`, `WriteToolNames`) |
 | `components/tool/github` | Famille d'outils GitHub (`githubtool.Configs`, `NewAllTools`, `WriteToolNames`) |
 | `libs/sparkhistory` | Client Spark History Server en lecture seule et validation de configuration |
+| `components/agent/memory` | Contrat de mémoire long terme (`MemoryStore`, `Entry`, `Extractor`) |
+| `components/model/chatmodel` | Fabriques génériques de modèle de chat et d'embedding |
 | `libs/toolkit/safety` | Primitives de porte, politique, audit et autorisation |
 | `libs/toolkit/validate` | Helper partagé `validate.Struct` |
 | `libs/toolkit/osclient` | Client OpenSearch utilisé par le store d'approbation |
@@ -283,6 +285,9 @@ func sparkhistory.NewServer(ctx context.Context, configs sparkhistorytool.Config
 func developer.NewServer(ctx context.Context, cfg *developer.Config, mcpCfg *mcpserver.Config) (*mcpserver.Server, error)
 func developer.NewServerWithRunner(ctx context.Context, cfg *developer.Config, mcpCfg *mcpserver.Config) (*mcpserver.Server, io.Closer, error)
 func developer.WriteToolNames(cfg *developer.Config) []string
+func memory.NewServer(ctx context.Context, cfg *memory.Config, mcpCfg *mcpserver.Config) (*mcpserver.Server, error)
+func memory.NewServerWithCloser(ctx context.Context, cfg *memory.Config, mcpCfg *mcpserver.Config) (*mcpserver.Server, io.Closer, error)
+func memory.WriteToolNames(cfg *memory.Config) []string
 
 // internal/serverconfig — câblage des binaires
 func Load(path string, overrides map[string]any) (*Config, error)

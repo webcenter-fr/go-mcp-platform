@@ -15,6 +15,7 @@ RBAC, and elicitation-based human approval for write tools.
 | [`grafana`](./grafana) | [`components/tool/grafana`](https://github.com/webcenter-fr/eino-ext/tree/main/components/tool/grafana) | `instance` | 1 (`grafana_dashboard_write`) |
 | [`sparkhistory`](./sparkhistory) | [`components/tool/sparkhistory`](https://github.com/webcenter-fr/eino-ext/tree/main/components/tool/sparkhistory) | `instance` | 0 (read-only, 12 tools) |
 | [`developer`](./developer) | [`components/tool/github`](https://github.com/webcenter-fr/eino-ext/tree/main/components/tool/github) + [`libs/toolkit/dagger`](https://github.com/webcenter-fr/eino-ext/tree/main/libs/toolkit/dagger) | `instance` | 12 (`github_*` write tools; skipped when `github.readOnly=true`) |
+| [`memory`](./memory) | [`components/agent/memory`](https://github.com/webcenter-fr/eino-ext/tree/main/components/agent/memory) + [`components/model/chatmodel`](https://github.com/webcenter-fr/eino-ext/tree/main/components/model/chatmodel) | `instance` | 1 (`memory_delete`; gated only when `memory.requireDeleteApproval=true`) |
 
 ## Deployable binary
 

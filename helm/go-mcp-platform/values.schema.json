@@ -1707,6 +1707,152 @@
                             "items": {}
                         }
                     }
+                },
+                "sparkhistory": {
+                    "type": "object",
+                    "properties": {
+                        "affinity": {
+                            "type": "object",
+                            "description": "Spark History Server MCP affinity",
+                            "default": {}
+                        },
+                        "autoscaling": {
+                            "type": "object",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "Enable the Spark History Server MCP HPA",
+                                    "default": false
+                                },
+                                "maxReplicas": {
+                                    "type": "integer",
+                                    "description": "HPA maximum replicas",
+                                    "default": 3
+                                },
+                                "minReplicas": {
+                                    "type": "integer",
+                                    "description": "HPA minimum replicas",
+                                    "default": 1
+                                },
+                                "targetCPUUtilizationPercentage": {
+                                    "type": "integer",
+                                    "description": "HPA CPU target",
+                                    "default": 80
+                                }
+                            }
+                        },
+                        "enabled": {
+                            "type": "boolean",
+                            "description": "Enable the Spark History Server MCP server",
+                            "default": false
+                        },
+                        "existingSecret": {
+                            "type": "string",
+                            "description": "Existing Secret containing optional usernames, passwords, tokens and header values",
+                            "default": ""
+                        },
+                        "ingress": {
+                            "type": "object",
+                            "properties": {
+                                "annotations": {
+                                    "type": "object",
+                                    "description": "Ingress annotations",
+                                    "default": {}
+                                },
+                                "className": {
+                                    "type": "string",
+                                    "description": "Ingress class name",
+                                    "default": ""
+                                },
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "Enable the Spark History Server MCP Ingress",
+                                    "default": false
+                                },
+                                "host": {
+                                    "type": "string",
+                                    "description": "Ingress host",
+                                    "default": ""
+                                },
+                                "tls": {
+                                    "type": "object",
+                                    "properties": {
+                                        "enabled": {
+                                            "type": "boolean",
+                                            "description": "Enable Ingress TLS",
+                                            "default": false
+                                        },
+                                        "secretName": {
+                                            "type": "string",
+                                            "description": "Ingress TLS secret name",
+                                            "default": ""
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "instances": {
+                            "type": "object",
+                            "description": "Spark History Server instances with Secret-backed credentials and header values",
+                            "default": {}
+                        },
+                        "nodeSelector": {
+                            "type": "object",
+                            "description": "Spark History Server MCP node selector",
+                            "default": {}
+                        },
+                        "podAnnotations": {
+                            "type": "object",
+                            "description": "Spark History Server MCP pod annotations",
+                            "default": {}
+                        },
+                        "podDisruptionBudget": {
+                            "type": "object",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "Enable the Spark History Server MCP PDB",
+                                    "default": false
+                                },
+                                "minAvailable": {
+                                    "type": "integer",
+                                    "description": "PDB minAvailable",
+                                    "default": 1
+                                }
+                            }
+                        },
+                        "replicaCount": {
+                            "type": "integer",
+                            "description": "Spark History Server MCP replica count",
+                            "default": 1
+                        },
+                        "resources": {
+                            "type": "object",
+                            "description": "Spark History Server MCP resource requests and limits",
+                            "default": {}
+                        },
+                        "service": {
+                            "type": "object",
+                            "properties": {
+                                "port": {
+                                    "type": "integer",
+                                    "description": "Spark History Server MCP Service port",
+                                    "default": 8080
+                                },
+                                "type": {
+                                    "type": "string",
+                                    "description": "Spark History Server MCP Service type",
+                                    "default": "ClusterIP"
+                                }
+                            }
+                        },
+                        "tolerations": {
+                            "type": "array",
+                            "description": "Spark History Server MCP tolerations",
+                            "default": [],
+                            "items": {}
+                        }
+                    }
                 }
             }
         }

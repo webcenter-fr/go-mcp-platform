@@ -86,7 +86,7 @@ Service DNS.
 Whether a family exposes write tools (and therefore needs approval).
 */}}
 {{- define "go-mcp-platform.familyHasWriteTools" -}}
-{{- if eq . "prometheus" -}}
+{{- if or (eq . "prometheus") (eq . "sparkhistory") -}}
 {{- else -}}
 true
 {{- end -}}
@@ -221,6 +221,7 @@ Chart guards.
 {{- if and $root.Values.mcp.approval.enabled (not $cfg.github.readOnly) (not $cfg.github.existingSecret) -}}{{- fail "mcpServers.developer requires github.existingSecret (with an approval-token key) when approval is enabled; set github.readOnly=true or disable approval" -}}{{- end -}}
 {{- else -}}
 {{- if not $cfg.instances -}}{{- fail (printf "mcpServers.%s is enabled but has no instances" $name) -}}{{- end -}}
+{{- if eq $name "sparkhistory" -}}{{- include "go-mcp-platform.validateSparkHistory" (dict "name" $name "cfg" $cfg) -}}{{- end -}}
 {{- end -}}
 {{- if include "go-mcp-platform.familyHasWriteTools" $name -}}{{- $writeFamilies = append $writeFamilies $name -}}{{- end -}}
 {{- end -}}
@@ -256,11 +257,86 @@ Chart guards.
 {{- $keys := list -}}
 {{- if eq $name "kubernetes" -}}
 {{- range $clusterName, $cluster := $cfg.clusters -}}{{- if not $cluster.inCluster -}}{{- $keys = append $keys (default (printf "%s-kubeconfig" $clusterName) $cluster.kubeconfigSecretKey) -}}{{- end -}}{{- end -}}
+{{- else if eq $name "sparkhistory" -}}
+{{- range $instanceName, $instance := $cfg.instances -}}
+{{- if $instance.usernameKey -}}{{- $keys = append $keys $instance.usernameKey -}}{{- end -}}
+{{- if $instance.passwordKey -}}{{- $keys = append $keys $instance.passwordKey -}}{{- end -}}
+{{- if $instance.tokenKey -}}{{- $keys = append $keys $instance.tokenKey -}}{{- end -}}
+{{- range $headerName, $header := $instance.headers -}}{{- $keys = append $keys $header.valueKey -}}{{- end -}}
+{{- end -}}
 {{- else -}}
 {{- range $instanceName, $instance := $cfg.instances -}}{{- $keys = append $keys (default (printf "%s-token" $instanceName) $instance.tokenKey) -}}{{- end -}}
 {{- end -}}
 {{- if and $root.Values.mcp.approval.enabled (include "go-mcp-platform.familyHasWriteTools" $name) -}}{{- $keys = append $keys "approval-token" -}}{{- end -}}
 {{- include "go-mcp-platform.checkExistingSecret" (dict "namespace" $root.Release.Namespace "name" $cfg.existingSecret "keys" $keys) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Spark History Server family guards: one instance at minimum, a URL per
+instance, complete Basic pairs, inline versus existing-Secret mode, valid and
+unique Secret keys, and no fixed Authorization header. Kubernetes data-key
+rules are enforced here so a bad render fails instead of mounting nothing.
+*/}}
+{{- define "go-mcp-platform.validateSparkHistory" -}}
+{{- $name := .name -}}
+{{- $cfg := .cfg -}}
+{{- $secretKeys := dict -}}
+{{- range $instanceName, $instance := $cfg.instances -}}
+{{- if not $instance.url -}}
+{{- fail (printf "mcpServers.%s.instances.%s.url is required" $name $instanceName) -}}
+{{- end -}}
+{{- $hasUsername := or $instance.username $instance.usernameKey -}}
+{{- $hasPassword := or $instance.password $instance.passwordKey -}}
+{{- if ne (empty $hasUsername) (empty $hasPassword) -}}
+{{- fail (printf "mcpServers.%s.instances.%s must configure both username and password (or usernameKey and passwordKey), or neither" $name $instanceName) -}}
+{{- end -}}
+{{- if $cfg.existingSecret -}}
+{{- if or $instance.username $instance.password $instance.token -}}
+{{- fail (printf "mcpServers.%s.instances.%s must not set inline credentials when existingSecret is used; set usernameKey, passwordKey or tokenKey instead" $name $instanceName) -}}
+{{- end -}}
+{{- else -}}
+{{- if and $instance.usernameKey (not $instance.username) -}}
+{{- fail (printf "mcpServers.%s.instances.%s.usernameKey requires username when existingSecret is empty" $name $instanceName) -}}
+{{- end -}}
+{{- if and $instance.passwordKey (not $instance.password) -}}
+{{- fail (printf "mcpServers.%s.instances.%s.passwordKey requires password when existingSecret is empty" $name $instanceName) -}}
+{{- end -}}
+{{- if and $instance.tokenKey (not $instance.token) -}}
+{{- fail (printf "mcpServers.%s.instances.%s.tokenKey requires token when existingSecret is empty" $name $instanceName) -}}
+{{- end -}}
+{{- end -}}
+{{- $keys := list -}}
+{{- if $hasUsername -}}{{- $keys = append $keys (default (printf "%s-username" $instanceName) $instance.usernameKey) -}}{{- end -}}
+{{- if $hasPassword -}}{{- $keys = append $keys (default (printf "%s-password" $instanceName) $instance.passwordKey) -}}{{- end -}}
+{{- if or $instance.token $instance.tokenKey -}}{{- $keys = append $keys (default (printf "%s-token" $instanceName) $instance.tokenKey) -}}{{- end -}}
+{{- range $headerName, $header := $instance.headers -}}
+{{- if eq (lower $headerName) "authorization" -}}
+{{- fail (printf "mcpServers.%s.instances.%s.headers must not set Authorization; use token or Basic auth instead" $name $instanceName) -}}
+{{- end -}}
+{{- if not (kindIs "map" $header) -}}
+{{- fail (printf "mcpServers.%s.instances.%s.headers.%s requires a valueKey" $name $instanceName $headerName) -}}
+{{- end -}}
+{{- if not $header.valueKey -}}
+{{- fail (printf "mcpServers.%s.instances.%s.headers.%s.valueKey is required" $name $instanceName $headerName) -}}
+{{- end -}}
+{{- if and (not $cfg.existingSecret) (not $header.value) -}}
+{{- fail (printf "mcpServers.%s.instances.%s.headers.%s.value is required when existingSecret is empty" $name $instanceName $headerName) -}}
+{{- end -}}
+{{- if and $cfg.existingSecret $header.value -}}
+{{- fail (printf "mcpServers.%s.instances.%s.headers.%s must not set value when existingSecret is used; set valueKey instead" $name $instanceName $headerName) -}}
+{{- end -}}
+{{- $keys = append $keys $header.valueKey -}}
+{{- end -}}
+{{- range $key := $keys -}}
+{{- if not (regexMatch "^[-._a-zA-Z0-9]+$" $key) -}}
+{{- fail (printf "mcpServers.%s.instances.%s Secret key %q is not a valid Kubernetes data key (^[-._a-zA-Z0-9]+$)" $name $instanceName $key) -}}
+{{- end -}}
+{{- if hasKey $secretKeys $key -}}
+{{- fail (printf "mcpServers.%s renders duplicate Secret key %q (also used by %s); set explicit key fields" $name $key (index $secretKeys $key)) -}}
+{{- end -}}
+{{- $_ := set $secretKeys $key $instanceName -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -375,6 +451,37 @@ developer:
 {{- if $instance.tlsSkipVerify }}
         tlsSkipVerify: true
 {{- end }}
+{{- end }}
+{{- else if eq $name "sparkhistory" }}
+sparkhistory:
+  instances:
+{{- range $instanceName, $instance := $cfg.instances }}
+    {{ $instanceName }}:
+      url: {{ $instance.url | quote }}
+{{- if or $instance.username $instance.usernameKey }}
+      usernameFile: /etc/go-mcp-platform/secrets/{{ $name }}/{{ default (printf "%s-username" $instanceName) $instance.usernameKey }}
+{{- end }}
+{{- if or $instance.password $instance.passwordKey }}
+      passwordFile: /etc/go-mcp-platform/secrets/{{ $name }}/{{ default (printf "%s-password" $instanceName) $instance.passwordKey }}
+{{- end }}
+{{- if or $instance.token $instance.tokenKey }}
+      tokenFile: /etc/go-mcp-platform/secrets/{{ $name }}/{{ default (printf "%s-token" $instanceName) $instance.tokenKey }}
+{{- end }}
+{{- if $instance.headers }}
+      headers:
+{{- range $headerName, $header := $instance.headers }}
+        {{ $headerName }}:
+          valueFile: /etc/go-mcp-platform/secrets/{{ $name }}/{{ $header.valueKey }}
+{{- end }}
+{{- end }}
+{{- if $instance.tlsSkipVerify }}
+      tlsSkipVerify: true
+{{- end }}
+      timeout: {{ default "30s" $instance.timeout }}
+      maxResponseBytes: {{ printf "%d" (int64 (default 16777216 $instance.maxResponseBytes)) }}
+      maxPlanCharacters: {{ printf "%d" (int64 (default 200000 $instance.maxPlanCharacters)) }}
+      maxTextCharacters: {{ printf "%d" (int64 (default 4000 $instance.maxTextCharacters)) }}
+      maxSQLNodes: {{ printf "%d" (int64 (default 500 $instance.maxSQLNodes)) }}
 {{- end }}
 {{- else }}
 {{ $name }}:

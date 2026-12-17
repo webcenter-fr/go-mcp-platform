@@ -46,7 +46,7 @@ type Config struct {
 	ResourcesFor func(ctx context.Context, id *Identity) ([]ResourceSpec, error) `json:"-"`
 	// InstanceParam is the name of the tool argument holding the target
 	// cluster/instance (e.g. "cluster" for kubernetes, "instance" for argocd,
-	// prometheus, grafana). Used for per-instance RBAC.
+	// prometheus, grafana and sparkhistory). Used for per-instance RBAC.
 	InstanceParam string `validate:"required" jsonschema:"(required) Name of the tool argument holding the target cluster/instance (e.g. 'cluster', 'instance')"`
 	// Auth configures bearer-token authentication for the HTTP transport.
 	// Optional. When nil, HTTP requests carry no identity (LocalIdentity or nil).

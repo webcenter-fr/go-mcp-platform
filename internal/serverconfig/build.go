@@ -20,6 +20,7 @@ import (
 	kubernetesmcp "github.com/webcenter-fr/go-mcp-platform/pkg/servers/kubernetes"
 	memorymcp "github.com/webcenter-fr/go-mcp-platform/pkg/servers/memory"
 	prometheusmcp "github.com/webcenter-fr/go-mcp-platform/pkg/servers/prometheus"
+	sparkhistorymcp "github.com/webcenter-fr/go-mcp-platform/pkg/servers/sparkhistory"
 )
 
 // Build wires the configured family into a pkg/mcp server. Client
@@ -92,6 +93,15 @@ func Build(ctx context.Context, cfg *Config) (*mcpserver.Server, error) {
 		}
 		return grafanamcp.NewServer(ctx, configs, mcpCfg)
 
+	case "sparkhistory":
+		if cfg.SparkHistory == nil {
+			return nil, errors.New("serverconfig: sparkhistory family is not configured")
+		}
+		if err := validateSparkHistoryFamily(ctx, cfg.SparkHistory); err != nil {
+			return nil, err
+		}
+		return sparkhistorymcp.NewServer(ctx, sparkHistoryConfigsFromFamily(cfg.SparkHistory), mcpCfg)
+
 	case "developer":
 		if cfg.Developer == nil {
 			return nil, errors.New("serverconfig: developer family is not configured")
@@ -113,7 +123,7 @@ func Build(ctx context.Context, cfg *Config) (*mcpserver.Server, error) {
 		return memorymcp.NewServer(ctx, memCfg, mcpCfg)
 
 	default:
-		return nil, errors.Errorf("unknown MCP server family %q: must be one of kubernetes, argocd, prometheus, grafana, developer, memory", cfg.Server)
+		return nil, errors.Errorf("unknown MCP server family %q: must be one of kubernetes, argocd, prometheus, grafana, sparkhistory, developer, memory", cfg.Server)
 	}
 }
 

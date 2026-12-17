@@ -75,7 +75,9 @@ La plateforme importe les paquets eino-ext suivants :
 | `components/tool/argocd` | Famille d'outils ArgoCD (`argocdtool.Configs`) |
 | `components/tool/prometheus` | Famille d'outils Prometheus (`promtool.Configs`) |
 | `components/tool/grafana` | Famille d'outils Grafana (`grafanatool.Configs`) |
+| `components/tool/sparkhistory` | Famille d'outils Spark History Server (`sparkhistorytool.Configs`, `WriteToolNames`) |
 | `components/tool/github` | Famille d'outils GitHub (`githubtool.Configs`, `NewAllTools`, `WriteToolNames`) |
+| `libs/sparkhistory` | Client Spark History Server en lecture seule et validation de configuration |
 | `components/agent/memory` | Contrat de mémoire long terme (`MemoryStore`, `Entry`, `Extractor`) |
 | `components/model/chatmodel` | Fabriques génériques de modèle de chat et d'embedding |
 | `libs/toolkit/safety` | Primitives de porte, politique, audit et autorisation |
@@ -153,6 +155,13 @@ L'application a lieu à deux endroits :
   autres) et vérifie catégorie + instance + motif d'outil. Les outils sans
   argument d'instance (par ex. `kubernetes_cluster_list`) ne sont vérifiés
   qu'au niveau de la catégorie.
+
+Un outil sans argument d'instance expose malgré tout l'ensemble configuré. Avec
+une règle qui limite `alice` à l'instance `prod`, `sparkhistory_application_list`
+avec `instance: prod` est autorisé et `instance: dev` est refusé avant toute
+requête, tandis que `sparkhistory_instance_list` est autorisé et renvoie tous les
+noms configurés (`dev` et `prod`). Les noms d'instance ne sont donc pas un
+coffre à secrets.
 
 ### 4.4 Transports
 
@@ -272,6 +281,7 @@ func kubernetes.NewServer(ctx context.Context, configs k8stool.Configs, scheme *
 func argocd.NewServer(ctx context.Context, configs argocdtool.Configs, cfg *mcpserver.Config) (*mcpserver.Server, error)
 func prometheus.NewServer(ctx context.Context, configs promtool.Configs, cfg *mcpserver.Config) (*mcpserver.Server, error)
 func grafana.NewServer(ctx context.Context, configs grafanatool.Configs, cfg *mcpserver.Config) (*mcpserver.Server, error)
+func sparkhistory.NewServer(ctx context.Context, configs sparkhistorytool.Configs, cfg *mcpserver.Config) (*mcpserver.Server, error)
 func developer.NewServer(ctx context.Context, cfg *developer.Config, mcpCfg *mcpserver.Config) (*mcpserver.Server, error)
 func developer.NewServerWithRunner(ctx context.Context, cfg *developer.Config, mcpCfg *mcpserver.Config) (*mcpserver.Server, io.Closer, error)
 func developer.WriteToolNames(cfg *developer.Config) []string

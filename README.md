@@ -1,8 +1,9 @@
 # go-mcp-platform
 
 A deployable MCP platform: one MCP server per eino tool family (Kubernetes,
-ArgoCD, Prometheus, Grafana, Developer, Memory) plus a standalone out-of-band
-human-approval service with an embedded Nuxt UI. It provides provider-based authentication
+ArgoCD, Prometheus, Grafana, Spark History Server, Developer, Memory) plus a
+standalone out-of-band human-approval service with an embedded Nuxt UI. It
+provides provider-based authentication
 (local static tokens + OIDC), granular RBAC, and signed-receipt approval for
 write tools.
 
@@ -40,6 +41,7 @@ MCP server:
 ```bash
 go run ./cmd/mcp-server --server kubernetes --config config.yaml
 go run ./cmd/mcp-server --server grafana --config config.yaml --transport http
+go run ./cmd/mcp-server --server sparkhistory --config config.yaml --transport http
 go run ./cmd/mcp-server --server developer --config config.yaml --transport http
 go run ./cmd/mcp-server --server memory --config config.yaml --transport http
 ```
@@ -81,7 +83,9 @@ helm install go-mcp-platform helm/go-mcp-platform
 ```
 
 The chart defaults to read-only Kubernetes RBAC, authenticated MCP, and the
-file-backed approval store. `allowWrite` and `allowExec` are dangerous opt-ins.
+file-backed approval store. The Spark History Server family is disabled by
+default (`mcpServers.sparkhistory.enabled=false`); it is read-only, so it needs
+no approval credential. `allowWrite` and `allowExec` are dangerous opt-ins.
 The developer family is disabled by default (`mcpServers.developer.enabled=false`)
 because it needs a Dagger engine; in `sidecar` mode that engine is a privileged
 container in the same pod.

@@ -1,0 +1,16 @@
+approval:
+  enabled: false
+mcp:
+  approval:
+    enabled: false
+mcpServers:
+  kubernetes:
+    enabled: false
+  sparkhistory:
+    enabled: true
+    instances:
+      prod:
+        url: https://spark-history.example.com
+        headers:
+          X-Proxy-Tenant:
+            value: SHS_HEADER_SENTINEL

@@ -34,8 +34,9 @@ cmd/  ->  internal/  ->  pkg/  ->  github.com/webcenter-fr/eino-ext
 
 The platform consumes `github.com/webcenter-fr/eino-ext` as a normal Go module
 dependency. The packages imported across the boundary are
-`components/tool/{kubernetes,argocd,prometheus,grafana,github}`,
-`components/agent/memory`, `components/model/chatmodel` and
+`components/tool/{kubernetes,argocd,prometheus,grafana,sparkhistory,github}`,
+`components/agent/memory`, `components/model/chatmodel`,
+`libs/sparkhistory` and
 `libs/toolkit/{safety,validate,osclient,dagger,egress,profile,workspace,fileutil}`.
 
 For local development against a sibling checkout, create a **gitignored**

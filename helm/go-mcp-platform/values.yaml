@@ -299,6 +299,29 @@ mcp:
 ## @param mcpServers.grafana.nodeSelector Grafana MCP node selector
 ## @param mcpServers.grafana.tolerations Grafana MCP tolerations
 ## @param mcpServers.grafana.affinity Grafana MCP affinity
+## @param mcpServers.sparkhistory.enabled Enable the Spark History Server MCP server
+## @param mcpServers.sparkhistory.instances Spark History Server instances with Secret-backed credentials and header values
+## @param mcpServers.sparkhistory.existingSecret Existing Secret containing optional usernames, passwords, tokens and header values
+## @param mcpServers.sparkhistory.replicaCount Spark History Server MCP replica count
+## @param mcpServers.sparkhistory.service.type Spark History Server MCP Service type
+## @param mcpServers.sparkhistory.service.port Spark History Server MCP Service port
+## @param mcpServers.sparkhistory.ingress.enabled Enable the Spark History Server MCP Ingress
+## @param mcpServers.sparkhistory.ingress.className Ingress class name
+## @param mcpServers.sparkhistory.ingress.host Ingress host
+## @param mcpServers.sparkhistory.ingress.tls.enabled Enable Ingress TLS
+## @param mcpServers.sparkhistory.ingress.tls.secretName Ingress TLS secret name
+## @param mcpServers.sparkhistory.ingress.annotations Ingress annotations
+## @param mcpServers.sparkhistory.podDisruptionBudget.enabled Enable the Spark History Server MCP PDB
+## @param mcpServers.sparkhistory.podDisruptionBudget.minAvailable PDB minAvailable
+## @param mcpServers.sparkhistory.autoscaling.enabled Enable the Spark History Server MCP HPA
+## @param mcpServers.sparkhistory.autoscaling.minReplicas HPA minimum replicas
+## @param mcpServers.sparkhistory.autoscaling.maxReplicas HPA maximum replicas
+## @param mcpServers.sparkhistory.autoscaling.targetCPUUtilizationPercentage HPA CPU target
+## @param mcpServers.sparkhistory.resources Spark History Server MCP resource requests and limits
+## @param mcpServers.sparkhistory.podAnnotations Spark History Server MCP pod annotations
+## @param mcpServers.sparkhistory.nodeSelector Spark History Server MCP node selector
+## @param mcpServers.sparkhistory.tolerations Spark History Server MCP tolerations
+## @param mcpServers.sparkhistory.affinity Spark History Server MCP affinity
 ## @param mcpServers.developer.enabled Enable the developer MCP server (DANGEROUS: needs a Dagger engine)
 ## @param mcpServers.developer.image.registry Developer image registry
 ## @param mcpServers.developer.image.repository Developer image repository
@@ -484,6 +507,35 @@ mcpServers:
     instances: {}
     existingSecret: ""
     approvalTokenHash: ""
+    replicaCount: 1
+    service:
+      type: ClusterIP
+      port: 8080
+    ingress:
+      enabled: false
+      className: ""
+      host: ""
+      tls:
+        enabled: false
+        secretName: ""
+      annotations: {}
+    podDisruptionBudget:
+      enabled: false
+      minAvailable: 1
+    autoscaling:
+      enabled: false
+      minReplicas: 1
+      maxReplicas: 3
+      targetCPUUtilizationPercentage: 80
+    resources: {}
+    podAnnotations: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+  sparkhistory:
+    enabled: false
+    instances: {}
+    existingSecret: ""
     replicaCount: 1
     service:
       type: ClusterIP

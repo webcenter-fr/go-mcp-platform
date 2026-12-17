@@ -1,0 +1,9 @@
+server: sparkhistory
+transport: stdio
+log:
+  level: info
+  format: text
+sparkhistory:
+  instances:
+    local:
+      url: http://127.0.0.1:18080

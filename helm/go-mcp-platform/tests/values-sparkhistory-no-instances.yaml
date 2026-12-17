@@ -1,0 +1,11 @@
+approval:
+  enabled: false
+mcp:
+  approval:
+    enabled: false
+mcpServers:
+  kubernetes:
+    enabled: false
+  sparkhistory:
+    enabled: true
+    instances: {}

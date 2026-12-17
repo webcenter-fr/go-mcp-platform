@@ -1,6 +1,7 @@
 package serverconfig
 
 import (
+	"context"
 	"strings"
 
 	"emperror.dev/errors"
@@ -110,6 +111,12 @@ func validateFamily(cfg *Config) error {
 		if cfg.Grafana == nil || len(cfg.Grafana.Instances) == 0 {
 			return errors.New("serverconfig: grafana family requires at least one instance")
 		}
+	case "sparkhistory":
+		// The family validator owns the zero-instance error so Load and a
+		// direct Build caller report the same message.
+		if err := validateSparkHistoryFamily(context.Background(), cfg.SparkHistory); err != nil {
+			return err
+		}
 	case "developer":
 		if cfg.Developer == nil {
 			return errors.New("serverconfig: developer family is not configured")
@@ -197,6 +204,7 @@ func applyDefaults(cfg *Config) {
 			family.Instances[name] = instance
 		}
 	}
+	applySparkHistoryDefaults(cfg.SparkHistory)
 	applyDeveloperDefaults(cfg.Developer)
 	applyMemoryDefaults(cfg.Memory)
 }
@@ -338,6 +346,10 @@ func resolveSecrets(cfg *Config) error {
 			instance.Token = token
 			family.Instances[name] = instance
 		}
+	}
+
+	if err := resolveSparkHistorySecrets(cfg.SparkHistory); err != nil {
+		return err
 	}
 
 	if cfg.Auth != nil {

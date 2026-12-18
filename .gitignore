@@ -41,3 +41,5 @@ bin/
 /internal/approval/ui/.nuxt
 /internal/approval/ui/.output
 /internal/approval/ui/.data
+
+.opencode

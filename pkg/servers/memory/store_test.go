@@ -97,6 +97,17 @@ func TestStoreConformance(t *testing.T) {
 			require.NoError(t, err)
 			assert.Len(t, docs, 2)
 
+			// Every backend must support the single-document read path, which
+			// for OpenSearch relies on Document().Get rather than a scan.
+			getter, ok := store.(documentGetter)
+			require.True(t, ok, "backend must implement documentGetter")
+			fetched, err := getter.GetDocument(ctx, "a")
+			require.NoError(t, err)
+			require.NotNil(t, fetched)
+			assert.Equal(t, "a", fetched.ID)
+			assert.Equal(t, "alpha beta", fetched.Content)
+			assert.Equal(t, "tenant", fetched.MetaData["user_id"])
+
 			hits, err := store.Retrieve(ctx, "alpha", retriever.WithTopK(10))
 			require.NoError(t, err)
 			require.NotEmpty(t, hits)
@@ -104,6 +115,11 @@ func TestStoreConformance(t *testing.T) {
 			assert.Equal(t, "a", hit.ID)
 
 			require.NoError(t, store.Delete(ctx, "a"))
+
+			absent, err := getter.GetDocument(ctx, "a")
+			require.NoError(t, err)
+			assert.Nil(t, absent)
+
 			count, err = store.Count(ctx)
 			require.NoError(t, err)
 			assert.Equal(t, 1, count)

@@ -11,7 +11,8 @@ import (
 // Config configures the developer MCP server family.
 type Config struct {
 	// WorkspaceRoot is the absolute host directory under which per-identity
-	// workspaces are created: <WorkspaceRoot>/<identityHash>/<owner>/<repo>.
+	// workspaces are created:
+	// <WorkspaceRoot>/<identityHash>/default/<owner>/<repo>.
 	// It must be an absolute path and must not be "/" or a system directory
 	// (enforced by fileutil.ValidateRootDir).
 	WorkspaceRoot string `mapstructure:"workspaceRoot" validate:"required" jsonschema:"(required) Absolute host root for per-identity workspaces"`

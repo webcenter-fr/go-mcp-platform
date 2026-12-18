@@ -268,6 +268,9 @@ func TestLoadDeveloperValidation(t *testing.T) {
 		{name: "empty workspace root", content: "server: developer\ndeveloper:\n  workspaceRoot: \"\"\n  engine:\n    mode: sidecar\n", wantErr: "workspaceRoot"},
 		{name: "github without instances", content: "server: developer\ndeveloper:\n  workspaceRoot: /var/lib/workspaces\n  engine:\n    mode: sidecar\n  github:\n    readOnly: true\n", wantErr: "instance"},
 		{name: "unknown developer key", content: "server: developer\ndeveloper:\n  workspaceRoot: /var/lib/workspaces\n  engine:\n    mode: sidecar\n  unknownKey: true\n", wantErr: "unknownkey"},
+		{name: "wildcard egress host", content: "server: developer\ndeveloper:\n  workspaceRoot: /var/lib/workspaces\n  engine:\n    mode: sidecar\n  egress:\n    allowHosts:\n      - \"*.github.com\"\n", wantErr: "allowHosts"},
+		{name: "egress host with port", content: "server: developer\ndeveloper:\n  workspaceRoot: /var/lib/workspaces\n  engine:\n    mode: sidecar\n  egress:\n    allowHosts:\n      - \"example.com:443\"\n", wantErr: "allowHosts"},
+		{name: "egress host with trailing dot", content: "server: developer\ndeveloper:\n  workspaceRoot: /var/lib/workspaces\n  engine:\n    mode: sidecar\n  egress:\n    allowHosts:\n      - \"example.com.\"\n", wantErr: "allowHosts"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

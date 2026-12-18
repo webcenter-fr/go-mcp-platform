@@ -27,16 +27,41 @@ The subject comes from the verified bearer token, so the model cannot forge it.
 `ToolsFor` forces identity-keyed server caching even without RBAC, so two
 identities never share a tool set or a workspace.
 
-> **Egress is enforced through an HTTP proxy (soft control).** The upstream
-> `Container()` applies `WithEgressPolicy`: it starts an in-process
+The path is built with eino-ext's explicit `workspace.Layout.SessionDirFor` /
+`RepoDirFor` helpers. The layout is byte-compatible with previous releases:
+existing directories (including the literal `default` segment) are reused as-is
+and no disk migration is needed. The digest is an identifier mapping, not by
+itself an authorization boundary — isolation comes from the authenticated,
+per-identity tool set.
+
+> **Egress is enforced through an HTTP proxy (soft control).** The existing
+> `WithEgressPolicy` runner wiring applies the policy: it starts the in-process
 > `egress.Proxy`, binds it as `eino-egress:3128`, and sets
-> `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` on the container.
-> `developer_sandbox_info` reports `egressEnforced=true` when the policy is
-> deny-by-default (`egress.defaultDeny=true`, the default). The proxy only
-> covers tools that honor `HTTP_PROXY`/`HTTPS_PROXY`; raw TCP (`psql`,
-> `redis-cli`, `nc`, `kubectl`, direct dialers) bypasses it. A hard guarantee
-> requires operator-side NetworkPolicy/nftables and a dedicated engine (see the
-> operator runbook in `docs/design/03-developer-sandbox.en.md`).
+> `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` on the container. The egress package
+> and this wiring are unchanged between the previously pinned eino-ext
+> pseudo-version and v0.3.0, so this upgrade does not change egress behavior;
+> it adds regression tests that prove the filtering. `developer_sandbox_info`
+> reports `egressEnforced=true` when the policy is deny-by-default
+> (`egress.defaultDeny=true`, the default).
+>
+> With `egress.allowLocalNetwork=false` the policy denies loopback, RFC1918,
+> cloud metadata, **IPv6 ULA, IPv6 link-local, unspecified addresses
+> (`0.0.0.0`, `::`) and CGNAT (`100.64.0.0/10`)**. `NO_PROXY` and `no_proxy` are
+> fixed to `eino-egress,localhost,127.0.0.1,::1` — no private CIDRs are exempt —
+> and `developer_sandbox_exec` rejects model-supplied proxy variables, so the
+> sandbox cannot escape the proxy that way.
+>
+> This remains a soft control: it only covers tools that honor
+> `HTTP_PROXY`/`HTTPS_PROXY`. Raw TCP (`psql`, `redis-cli`, `nc`, `kubectl`,
+> direct dialers) bypasses it. A hard guarantee requires operator-side
+> NetworkPolicy/nftables and a dedicated engine (see the operator runbook in
+> `docs/design/03-developer-sandbox.en.md`).
+>
+> BusyBox `wget` is a partial exception: for an HTTPS URL it sends an
+> absolute-form `GET https://…` instead of `CONNECT` and then half-closes its
+> socket, so the proxy cancels the relayed request and it fails even for an
+> allowlisted host. `curl`, Go, `npm` and `pip` tunnel with `CONNECT` and work as
+> expected.
 
 ## Quick start
 
@@ -117,11 +142,18 @@ the CLI binary, and the distroless MCP image has no CLI. See
 - `imageOverrides` — per-profile base image (e.g. `golang:1.23`).
 - `allowedImages` — allowlist of every image that may be used after detection
   and overrides.
-- `egress.allowHosts` / `egress.allowCIDRs` — egress allowlist.
+- `egress.allowHosts` / `egress.allowCIDRs` — egress allowlist. Host entries are
+  **exact RFC1123 hostnames**: no wildcards, no ports, no trailing dots. An
+  invalid entry fails configuration loading (and `NewServer`), so review the
+  allowlist before rollout.
 - `egress.allowLocalNetwork` — **dangerous**; never settable from a tool.
 - `extraBlocklist` — extends `safety.DefaultCommandBlocklist` (never replaces).
 - `workspaceTTL` / `workspaceGCInterval` — idle workspace GC.
 - `maxConcurrentExecs`, `defaultTimeout`, `maxTimeout`, `maxOutputBytes`.
+
+This server exposes no `file_*` tools and no workspace `Store` quotas, and it
+has no `EINO_WORKSPACE_BASE_DIR` setting: the workspace stays the server-owned
+directory described above.
 
 ## Not like running locally
 

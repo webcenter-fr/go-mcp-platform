@@ -20,6 +20,7 @@ func TestIdentityWorkspaceRoot(t *testing.T) {
 
 	assert.NotEqual(t, a, b)
 	assert.Equal(t, a, identityWorkspaceRoot(root, &mcpserver.Identity{User: "alice", Sub: "sub-a"}), "must be stable")
+	assert.Equal(t, filepath.Join(root, "20d780cde2a0a88a"), a)
 	assert.Regexp(t, regexp.MustCompile(`^[0-9a-f]{16}$`), filepath.Base(a))
 	assert.Equal(t, filepath.Join(root, localIdentitySegment), identityWorkspaceRoot(root, nil))
 	assert.Equal(t, filepath.Join(root, localIdentitySegment), identityWorkspaceRoot(root, &mcpserver.Identity{}))
@@ -33,6 +34,28 @@ func TestRepoWorkspacePathIsPerIdentity(t *testing.T) {
 	pathB := repoWorkspacePath(b, "owner", "repo")
 	assert.NotEqual(t, pathA, pathB)
 	assert.Contains(t, pathA, filepath.Join("default", "owner", "repo"))
+}
+
+// TestWorkspaceLayoutRemainsCompatible proves that adopting the explicit
+// workspace.Layout helpers neither rehashed the identity nor dropped the
+// literal "default" segment: a directory written by the pre-upgrade code stays
+// addressable, so no on-disk migration is required.
+func TestWorkspaceLayoutRemainsCompatible(t *testing.T) {
+	root := t.TempDir()
+	identityRoot := filepath.Join(root, "20d780cde2a0a88a")
+	legacy := filepath.Join(identityRoot, "default", "owner", "repo")
+	require.NoError(t, os.MkdirAll(legacy, 0o755))
+
+	marker := filepath.Join(legacy, "marker.txt")
+	require.NoError(t, os.WriteFile(marker, []byte("pre-upgrade"), 0o644))
+
+	got, err := resolveWorkspace(identityRoot, "owner", "repo")
+	require.NoError(t, err)
+	assert.Equal(t, legacy, got)
+
+	content, err := os.ReadFile(filepath.Join(got, "marker.txt"))
+	require.NoError(t, err)
+	assert.Equal(t, "pre-upgrade", string(content))
 }
 
 func TestResolveWorkspace(t *testing.T) {

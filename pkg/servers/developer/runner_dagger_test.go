@@ -103,10 +103,10 @@ func TestDaggerRunnerE2E(t *testing.T) {
 		AllowHosts:  []string{"github.com"},
 		DefaultDeny: true,
 	}
-	exec := func(command ...string) ExecResult {
+	execIn := func(image string, command ...string) ExecResult {
 		t.Helper()
 		result, err := runner.Exec(t.Context(), ExecRequest{
-			BaseImage:      "alpine:3.20",
+			BaseImage:      image,
 			WorkspacePath:  t.TempDir(),
 			Command:        command,
 			User:           "1000:1000",
@@ -117,6 +117,10 @@ func TestDaggerRunnerE2E(t *testing.T) {
 		require.NoError(t, err)
 		return result
 	}
+	exec := func(command ...string) ExecResult {
+		t.Helper()
+		return execIn("alpine:3.20", command...)
+	}
 
 	result := exec("echo", "ok")
 	assert.Equal(t, 0, result.ExitCode)
@@ -125,4 +129,28 @@ func TestDaggerRunnerE2E(t *testing.T) {
 	result = exec("printenv", "HTTP_PROXY")
 	assert.Equal(t, 0, result.ExitCode)
 	assert.Equal(t, "http://eino-egress:3128", strings.TrimSpace(result.Stdout))
+
+	result = exec("printenv", "NO_PROXY")
+	assert.Equal(t, 0, result.ExitCode)
+	assert.Equal(t, "eino-egress,localhost,127.0.0.1,::1", strings.TrimSpace(result.Stdout))
+
+	// Fetch through a CONNECT-capable client. BusyBox wget cannot be used
+	// here: for an HTTPS target it sends an absolute-form "GET https://…" to
+	// the proxy and then half-closes its socket (shutdown(SHUT_WR)), so the
+	// proxy sees the client go away and cancels the relayed request with 502
+	// even for an allowlisted host. The forward path itself can serve the
+	// absolute-form request; the half-close is what breaks it. curl, Go, npm
+	// and pip all use CONNECT and are the clients the egress policy actually
+	// covers.
+	const curlImage = "curlimages/curl:8.11.1"
+
+	// github.com is allowlisted: the proxy must let the fetch through.
+	result = execIn(curlImage, "curl", "-sS", "-o", "/dev/null", "--max-time", "20", "https://github.com/")
+	assert.Equal(t, 0, result.ExitCode, "allowlisted destination must be reachable: %s", result.Stderr)
+
+	// example.com is not allowlisted: the proxy answers 403 to the CONNECT, so
+	// curl exits non-zero. dagger.ReturnTypeAny reports the command exit in
+	// ExecResult rather than as a Go error.
+	result = execIn(curlImage, "curl", "-sS", "-o", "/dev/null", "--max-time", "20", "https://example.com/")
+	assert.NotEqual(t, 0, result.ExitCode, "non-allowlisted destination must be denied")
 }

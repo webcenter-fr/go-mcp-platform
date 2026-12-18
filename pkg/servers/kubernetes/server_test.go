@@ -2,18 +2,23 @@ package kubernetes_test
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/rest"
 
-	"github.com/webcenter-fr/go-mcp-platform/pkg/servers/kubernetes"
 	k8stool "github.com/webcenter-fr/eino-ext/components/tool/kubernetes"
 	mcpserver "github.com/webcenter-fr/go-mcp-platform/pkg/mcp"
+	"github.com/webcenter-fr/go-mcp-platform/pkg/servers/kubernetes"
 )
 
 // connectInMemory connects the per-identity MCP server to a client over
@@ -131,4 +136,90 @@ func TestInstanceParamRBAC(t *testing.T) {
 	assert.True(t, res.IsError)
 	assert.Contains(t, resultText(t, res), "SAFETY GATE")
 	assert.NotContains(t, resultText(t, res), "access denied")
+}
+
+// writeJSON answers with a JSON-encoded value.
+func writeJSON(t *testing.T, w http.ResponseWriter, status int, value any) {
+	t.Helper()
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	assert.NoError(t, json.NewEncoder(w).Encode(value))
+}
+
+// newKubernetesAPIStub serves the minimal discovery surface and one Pod read so
+// client-go 0.37.4's discovery → REST mapping → dynamic GET path runs without a
+// live cluster. Unexpected paths return a JSON 404 and fail the test.
+func newKubernetesAPIStub(t *testing.T) *httptest.Server {
+	t.Helper()
+	pod := &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "v1",
+		"kind":       "Pod",
+		"metadata": map[string]any{
+			"name":      "demo",
+			"namespace": "default",
+			"managedFields": []any{
+				map[string]any{"manager": "kubectl", "operation": "Update"},
+			},
+		},
+		"spec": map[string]any{
+			"containers": []any{map[string]any{"name": "app", "image": "nginx:1.27"}},
+		},
+	}}
+	resources := &metav1.APIResourceList{
+		TypeMeta:     metav1.TypeMeta{Kind: "APIResourceList", APIVersion: "v1"},
+		GroupVersion: "v1",
+		APIResources: []metav1.APIResource{{
+			Name:         "pods",
+			SingularName: "pod",
+			Namespaced:   true,
+			Kind:         "Pod",
+			ShortNames:   []string{"po"},
+			Verbs:        []string{"get", "list", "watch"},
+		}},
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api":
+			writeJSON(t, w, http.StatusOK, &metav1.APIVersions{Versions: []string{"v1"}})
+		case "/apis":
+			writeJSON(t, w, http.StatusOK, &metav1.APIGroupList{})
+		case "/api/v1":
+			writeJSON(t, w, http.StatusOK, resources)
+		case "/api/v1/namespaces/default/pods/demo":
+			writeJSON(t, w, http.StatusOK, pod.Object)
+		default:
+			t.Errorf("unexpected Kubernetes API request: %s %s", r.Method, r.URL.String())
+			writeJSON(t, w, http.StatusNotFound, &metav1.Status{
+				TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"},
+				Status:   metav1.StatusFailure,
+				Reason:   metav1.StatusReasonNotFound,
+				Code:     http.StatusNotFound,
+			})
+		}
+	})
+	return httptest.NewServer(mux)
+}
+
+func TestKubernetesDescribeProtocolCompatibility(t *testing.T) {
+	stub := newKubernetesAPIStub(t)
+	t.Cleanup(stub.Close)
+
+	configs := k8stool.Configs{"prod": {Config: &rest.Config{Host: stub.URL}}}
+	s, err := kubernetes.NewServer(context.Background(), configs, runtime.NewScheme(), nil)
+	require.NoError(t, err)
+
+	res := callTool(t, connectInMemory(t, s, nil), "kubernetes_describe", map[string]any{
+		"cluster":   "prod",
+		"kind":      "Pod",
+		"namespace": "default",
+		"name":      "demo",
+	})
+	require.False(t, res.IsError, resultText(t, res))
+
+	text := resultText(t, res)
+	assert.Contains(t, text, "demo")
+	assert.Contains(t, text, "spec")
+	assert.NotContains(t, text, "managedFields")
 }

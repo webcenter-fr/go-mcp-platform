@@ -79,6 +79,8 @@ La plateforme importe les paquets eino-ext suivants :
 | `components/tool/github` | Famille d'outils GitHub (`githubtool.Configs`, `NewAllTools`, `WriteToolNames`) |
 | `libs/sparkhistory` | Client Spark History Server en lecture seule et validation de configuration |
 | `components/agent/memory` | Contrat de mémoire long terme (`MemoryStore`, `Entry`, `Extractor`) |
+| `components/agent/memory/file` | Backend de store mémoire adossé à des fichiers |
+| `components/agent/memory/opensearch` | Backend de store mémoire adossé à OpenSearch |
 | `components/model/chatmodel` | Fabriques génériques de modèle de chat et d'embedding |
 | `libs/toolkit/safety` | Primitives de porte, politique, audit et autorisation |
 | `libs/toolkit/validate` | Helper partagé `validate.Struct` |
@@ -86,8 +88,10 @@ La plateforme importe les paquets eino-ext suivants :
 | `libs/toolkit/dagger` | Client Dagger paresseux, options de conteneur, export du workspace |
 | `libs/toolkit/egress` | Politique d'egress et proxy HTTP CONNECT |
 | `libs/toolkit/profile` | Détection des marqueurs de projet et sélection de l'image de base |
-| `libs/toolkit/workspace` | Disposition session/workspace et résolution de chemins sans symlink |
+| `libs/toolkit/workspace` | Disposition session/workspace, helpers de chemin explicites et résolution de chemins sans symlink |
 | `libs/toolkit/fileutil` | Validation des répertoires racines et des segments de chemin |
+| `libs/toolkit/strutil` | Helpers de troncature et d'extraction de bloc JSON utilisés par le serveur memory |
+| `libs/toolkit/toolutil` | Helper de tri des noms d'instance et option d'unmarshalling JSON vide |
 
 `libs/toolkit/confirm` est utilisé transitivement par les paquets d'outils,
 jamais importé directement par le code de la plateforme.
@@ -336,10 +340,20 @@ privé cloné de l'utilisateur B.
 
 La famille developer dérive donc la racine du workspace de l'**identité
 authentifiée** (côté serveur, non falsifiable) et construit les outils de cette
-identité via `ToolsFor`. Les outils GitHub sont construits avec `CloneDir` égal
-à la racine de l'identité et `RequireSession: false` ; le segment de session
-`default` à l'intérieur de cette racine est sans danger puisque la racine
-elle-même est propre à l'identité.
+identité via `ToolsFor`. Elle utilise les helpers de disposition à identifiant
+explicite (`workspace.Layout.SessionDirFor` et `RepoDirFor`) **au-dessus** de
+cette racine d'identité : le composant de session est le digest de l'identité et
+le chemin de dépôt conserve son segment littéral `default`. Ces helpers ne
+requièrent aucun contexte d'invocation adk et reproduisent les chemins
+précédents octet pour octet. Les outils GitHub sont construits avec `CloneDir`
+égal à la racine de l'identité et `RequireSession: false` ; le segment de
+session `default` à l'intérieur de cette racine est sans danger — et
+intentionnel — puisque la racine elle-même est propre à l'identité.
+
+`workspace.Store` reste non adopté. Il résout les sessions depuis le contexte
+adk que MCP ne peut pas peupler, et les écrivains directs existants (clone
+GitHub, scaffolding, export Dagger) contourneraient ses quotas : l'adopter
+maintenant suggérerait une frontière de sécurité qui ne tient pas.
 
 ### 7.4 Câblage des binaires
 

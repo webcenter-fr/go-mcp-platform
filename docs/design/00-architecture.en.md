@@ -76,6 +76,8 @@ The platform imports the following eino-ext packages:
 | `components/tool/github` | GitHub tool family (`githubtool.Configs`, `NewAllTools`, `WriteToolNames`) |
 | `libs/sparkhistory` | Read-only Spark History Server client and configuration validation |
 | `components/agent/memory` | Long-term memory contract (`MemoryStore`, `Entry`, `Extractor`) |
+| `components/agent/memory/file` | File-backed memory store backend |
+| `components/agent/memory/opensearch` | OpenSearch-backed memory store backend |
 | `components/model/chatmodel` | Provider-generic chat model and embedding factories |
 | `libs/toolkit/safety` | Gate, policy, audit and authorization primitives |
 | `libs/toolkit/validate` | Shared `validate.Struct` helper |
@@ -83,8 +85,10 @@ The platform imports the following eino-ext packages:
 | `libs/toolkit/dagger` | Lazy Dagger client, container options, workspace export |
 | `libs/toolkit/egress` | Egress policy and HTTP CONNECT proxy |
 | `libs/toolkit/profile` | Project marker detection and base-image selection |
-| `libs/toolkit/workspace` | Session/workspace layout and symlink-safe path resolution |
+| `libs/toolkit/workspace` | Session/workspace layout, explicit path helpers and symlink-safe path resolution |
 | `libs/toolkit/fileutil` | Root-directory and path-segment validation |
+| `libs/toolkit/strutil` | Truncation and JSON-block extraction helpers used by the memory server |
+| `libs/toolkit/toolutil` | Sorted instance-name helper and the empty-JSON unmarshaler option |
 
 `libs/toolkit/confirm` is used transitively by the tool packages, never
 imported directly by platform code.
@@ -321,9 +325,19 @@ shell could read user B's cloned private source.
 
 The developer family therefore derives the workspace root from the
 **authenticated identity** (server-side, unforgeable) and builds that identity's
-tools through `ToolsFor`. GitHub tools are constructed with `CloneDir` set to
-the identity root and `RequireSession: false`; the `default` session segment
-inside that root is harmless because the root itself is per-identity.
+tools through `ToolsFor`. It uses the explicit-ID layout helpers
+(`workspace.Layout.SessionDirFor` and `RepoDirFor`) **above** that identity
+root, so the session component is the identity digest and the repository path
+keeps its literal `default` segment. These helpers need no adk invocation
+context and reproduce the previous paths byte-for-byte. GitHub tools are
+constructed with `CloneDir` set to the identity root and `RequireSession:
+false`; the `default` session segment inside that root is harmless — and
+intentional — because the root itself is per-identity.
+
+`workspace.Store` remains unadopted. It resolves sessions from the adk context
+that MCP cannot populate, and the existing direct writers (GitHub clone,
+scaffolding, Dagger export) would bypass Store quotas, so adopting it now would
+suggest a security boundary that does not hold.
 
 ### 7.4 Binary wiring
 

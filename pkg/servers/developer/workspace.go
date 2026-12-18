@@ -2,11 +2,8 @@ package developer
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -26,31 +23,29 @@ const localIdentitySegment = "local"
 
 // identityWorkspaceRoot returns the per-identity workspace root
 // <root>/<sha256(subject)[:16]>. The subject comes from the verified bearer
-// token (Identity.Subject()), so it cannot be forged by the model. A nil
+// token (Identity.Subject()), so the model cannot choose it; the digest is an
+// identifier mapping, not by itself an authorization boundary. Isolation comes
+// from the authenticated per-identity ToolsFor/WriteToolsFor split. A nil
 // identity (stdio with no LocalIdentity) maps to the "local" segment.
 func identityWorkspaceRoot(root string, id *mcpserver.Identity) string {
 	subject := ""
 	if id != nil {
 		subject = id.Subject()
 	}
-	if subject == "" {
-		return filepath.Join(root, localIdentitySegment)
+	layout := &workspace.Layout{
+		Root:                   root,
+		FallbackSessionSegment: localIdentitySegment,
 	}
-	h := sha256.Sum256([]byte(subject))
-	return filepath.Join(root, hex.EncodeToString(h[:8]))
+	return layout.SessionDirFor(subject)
 }
 
 // repoWorkspacePath returns <identityRoot>/default/<owner>/<repo>, matching the
 // GitHub clone layout (<CloneDir>/<session>/<owner>/<repo> with the default
-// session segment). Owner and repo are sanitized so they cannot escape the
-// identity root.
+// session segment). The empty session selects that literal "default" segment
+// and owner/repo are sanitized, so the result cannot escape the identity root.
 func repoWorkspacePath(identityRoot, owner, repo string) string {
-	return filepath.Join(
-		identityRoot,
-		workspace.DefaultSessionSegment,
-		fileutil.SanitizePathSegment(owner, "repo"),
-		fileutil.SanitizePathSegment(repo, "repo"),
-	)
+	layout := &workspace.Layout{Root: identityRoot}
+	return layout.RepoDirFor("", owner, repo)
 }
 
 // resolveWorkspace resolves the workspace selected by owner/repo. Both empty

@@ -2,15 +2,18 @@ package prometheus_test
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/webcenter-fr/go-mcp-platform/pkg/servers/prometheus"
 	promtool "github.com/webcenter-fr/eino-ext/components/tool/prometheus"
 	mcpserver "github.com/webcenter-fr/go-mcp-platform/pkg/mcp"
+	"github.com/webcenter-fr/go-mcp-platform/pkg/servers/prometheus"
 )
 
 // connectInMemory connects the per-identity MCP server to a client over
@@ -114,4 +117,104 @@ func TestInstanceParamRBAC(t *testing.T) {
 	res = callTool(t, cs, "prometheus_metric", map[string]any{"instance": "prod", "query": "up"})
 	assert.True(t, res.IsError)
 	assert.NotContains(t, resultText(t, res), "access denied")
+}
+
+// newPrometheusAPIStub serves the instant and range HTTP API paths and records
+// the PromQL query each handler received, so the client_golang request encoding
+// and response decoding are exercised without a live Prometheus.
+func newPrometheusAPIStub(t *testing.T) *httptest.Server {
+	t.Helper()
+
+	respond := func(w http.ResponseWriter, resultType string, result any) {
+		w.Header().Set("Content-Type", "application/json")
+		assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+			"status": "success",
+			"data":   map[string]any{"resultType": resultType, "result": result},
+		}))
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/query", func(w http.ResponseWriter, r *http.Request) {
+		assert.NoError(t, r.ParseForm())
+		assert.Equal(t, "up", r.Form.Get("query"))
+		assert.NotEmpty(t, r.Form.Get("time"))
+		respond(w, "vector", []any{map[string]any{
+			"metric": map[string]string{"__name__": "up", "job": "node"},
+			"value":  []any{1700000000, "1"},
+		}})
+	})
+	mux.HandleFunc("/api/v1/query_range", func(w http.ResponseWriter, r *http.Request) {
+		assert.NoError(t, r.ParseForm())
+		assert.Equal(t, "up", r.Form.Get("query"))
+		assert.NotEmpty(t, r.Form.Get("start"))
+		assert.NotEmpty(t, r.Form.Get("end"))
+		assert.Equal(t, "15", r.Form.Get("step"))
+		respond(w, "matrix", []any{map[string]any{
+			"metric": map[string]string{"__name__": "up", "job": "node"},
+			"values": []any{
+				[]any{1700000000, "1"},
+				[]any{1700000015, "2"},
+			},
+		}})
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected Prometheus API request: %s %s", r.Method, r.URL.String())
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{"status": "error"}))
+	})
+	return httptest.NewServer(mux)
+}
+
+func TestPrometheusMetricProtocolCompatibility(t *testing.T) {
+	stub := newPrometheusAPIStub(t)
+	t.Cleanup(stub.Close)
+
+	s, err := prometheus.NewServer(context.Background(), promtool.Configs{"prod": {Address: stub.URL}}, nil)
+	require.NoError(t, err)
+	cs := connectInMemory(t, s, nil)
+
+	t.Run("instant", func(t *testing.T) {
+		res := callTool(t, cs, "prometheus_metric", map[string]any{
+			"instance": "prod",
+			"mode":     "instant",
+			"query":    "up",
+			"time":     "2024-01-01T00:00:00Z",
+		})
+		require.False(t, res.IsError, resultText(t, res))
+
+		var series []struct {
+			Metric map[string]string `json:"metric"`
+			Value  []any             `json:"value"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(resultText(t, res)), &series))
+		require.Len(t, series, 1)
+		assert.Equal(t, "up", series[0].Metric["__name__"])
+		assert.Equal(t, "node", series[0].Metric["job"])
+		require.Len(t, series[0].Value, 2)
+		assert.Equal(t, "1", series[0].Value[1])
+	})
+
+	t.Run("range", func(t *testing.T) {
+		res := callTool(t, cs, "prometheus_metric", map[string]any{
+			"instance":   "prod",
+			"mode":       "range",
+			"query":      "up",
+			"start":      "2024-01-01T00:00:00Z",
+			"end":        "2024-01-01T00:01:00Z",
+			"step":       "15s",
+			"maxSamples": 2,
+		})
+		require.False(t, res.IsError, resultText(t, res))
+
+		var series []struct {
+			Metric map[string]string `json:"metric"`
+			Values [][]any           `json:"values"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(resultText(t, res)), &series))
+		require.Len(t, series, 1)
+		assert.Equal(t, "up", series[0].Metric["__name__"])
+		require.Len(t, series[0].Values, 2)
+		assert.Equal(t, "2", series[0].Values[1][1])
+	})
 }

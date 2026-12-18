@@ -130,23 +130,66 @@ flowchart TB
 
 Le sujet vient du token bearer vérifié (`Identity.Subject()`), donc le modèle ne
 peut pas le falsifier. Une identité nulle (stdio sans `LocalIdentity`) est
-mappée sur le segment `local`. `owner`/`repo` sont assainis avec
+mappée sur le segment `local`. Le chemin est construit avec les helpers à
+identifiant explicite `workspace.Layout.SessionDirFor` (segment d'identité) et
+`RepoDirFor` (suffixe `default/<owner>/<repo>`), qui ne requièrent aucun contexte
+d'invocation adk. `owner`/`repo` sont assainis avec
 `fileutil.SanitizePathSegment` ; `workdir` passe par `workspace.ResolvePath`,
 qui rejette la traversée **et** les symlinks.
 
+La disposition est compatible octet pour octet avec le code d'avant la montée de
+version : le segment d'identité reste les 16 premiers caractères hexadécimaux de
+`sha256(sujet)`, le segment littéral `default` est conservé et le stdio non
+authentifié utilise toujours `local`. Les répertoires existants sont donc
+réutilisés sans migration, ce qu'un test de régression au niveau disque vérifie.
+
 ## 5. Réalité de l'egress
 
-Le `Container()` amont applique `WithEgressPolicy` : il démarre un
-`egress.Proxy` in-process via `EgressProxyService`, le lie comme
-`eino-egress:3128` et définit `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` sur le
-conteneur. La famille developer rapporte donc `egressEnforced=true` via
-`developer_sandbox_info` lorsque la politique est en deny-by-default, et
-journalise un WARN visible au démarrage. Cela reste un contrôle **soft** :
+L'appel `WithEgressPolicy` existant du runner Dagger transmet la politique
+possédée par le serveur à chaque conteneur. Cet appel démarre le
+`egress.Proxy` in-process via `EgressProxyService`, le lie
+comme `eino-egress:3128` et définit `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` (ainsi
+que les variantes minuscules) sur le conteneur. Le paquet egress et ce câblage
+sont inchangés entre le pseudo-version eino-ext précédemment épinglé
+(`v0.2.1-0.20261215160541-a529e90bcdde`) et v0.3.0 : la montée de version ne
+change donc pas le comportement d'egress, elle ajoute des tests de régression
+qui prouvent le filtrage. La famille developer rapporte donc
+`egressEnforced=true` via `developer_sandbox_info` lorsque la politique est en
+deny-by-default, et journalise un WARN visible au démarrage.
+
+`NO_PROXY` et `no_proxy` valent exactement
+`eino-egress,localhost,127.0.0.1,::1`. Ils ne listent que l'alias du proxy et le
+loopback du conteneur : le proxy ne boucle pas sur lui-même et `localhost` reste
+hors du chemin proxy. **Aucun CIDR privé n'est exempté** : même avec
+`allowLocalNetwork=true`, les destinations privées passent par le proxy, où la
+politique décide, de sorte que tout l'egress reste sur un seul chemin
+applicable.
+
+Avec `allowLocalNetwork=false`, la politique refuse, en plus du loopback, du
+RFC1918, du link-local et du metadata cloud : l'**ULA IPv6 (`fc00::/7`)**, le
+**link-local IPv6 (`fe80::/10`)**, les **adresses non spécifiées (`0.0.0.0`,
+`::`)** et le **CGNAT (`100.64.0.0/10`)**. Seul `allowLocalNetwork=true`
+contourne ce refus des adresses locales ; le refus local est évalué avant la
+correspondance CIDR, donc une entrée `allowCIDRs` ne rouvre pas une destination
+locale.
+
+Les entrées `egress.allowHosts` sont des noms d'hôte RFC1123 exacts — sans
+joker, sans port, sans point final. Le chargement de configuration et
+`NewServer` rejettent tout le reste avant l'exécution d'un outil : une entrée
+qui ne pourrait jamais correspondre (joker, port, point final) échoue
+donc immédiatement au démarrage au lieu de refuser silencieusement l'hôte
+voulu. Vérifier la liste exacte avant le déploiement.
+
+Cela reste un contrôle **soft** :
 
 | Client | Respecte `HTTP_PROXY`/`HTTPS_PROXY` ? |
 |---|---|
-| `go`, `npm`, `pip`, `cargo`, `mvn`, `composer`, `curl`, `wget` | Oui |
+| `go`, `npm`, `pip`, `cargo`, `mvn`, `composer`, `curl` (tunnel via `CONNECT`) | Oui |
+| `wget` BusyBox en HTTPS | Partiellement : il envoie un `GET https://…` en forme absolue au lieu de `CONNECT` puis ferme sa socket en demi-écriture, donc le proxy annule la requête relayée et elle échoue même pour un hôte autorisé. |
 | `psql`, `redis-cli`, `nc`, `kubectl`, tout dialer direct | **Non** |
+
+`developer_sandbox_exec` rejette les variables proxy fournies par le modèle
+(`ErrEnvRejected`), donc une commande ne peut pas sortir du chemin proxy.
 
 **Runbook opérateur pour une garantie forte :**
 
@@ -159,6 +202,15 @@ journalise un WARN visible au démarrage. Cela reste un contrôle **soft** :
    plages.
 4. Ne jamais activer `egress.allowLocalNetwork` sans le drapeau
    d'acquittement et sans comprendre le risque.
+
+La NetworkPolicy elle-même n'est pas modifiée par la montée en v0.3.0 : elle
+liste toujours les plages privées IPv4 et l'adresse metadata IPv4. Ajouter des
+règles IPv6 et CGNAT au chart est un changement opérateur distinct.
+
+**Hors périmètre de cette montée de version :** `workspace.Store`, les outils
+`file_*`, les quotas du Store, le middleware offload adk et toute migration des
+workspaces sur disque. Aucun d'eux n'est exposé ni activé par la famille
+developer.
 
 ## 6. Modes de moteur
 
@@ -241,8 +293,9 @@ menace.**
 | Menace | Contrôle | Risque résiduel |
 |---|---|---|
 | Le LLM exfiltre un token GitHub via le shell | Aucun token dans le conteneur ; le token ne vit que dans le processus MCP. | Un processus MCP compromis le détient toujours. |
-| Le LLM atteint l'API Kubernetes depuis le bac à sable | Pas de kubeconfig/token SA dans le conteneur ; l'egress refuse RFC1918 + link-local ; la NetworkPolicy refuse les plages privées. | **Soft :** le TCP brut ignore `HTTP_PROXY`. |
-| Le LLM ouvre un TCP vers un service du réseau local | Idem ci-dessus. | Même réserve de contrôle soft. |
+| Le LLM atteint l'API Kubernetes depuis le bac à sable | Pas de kubeconfig/token SA dans le conteneur ; la politique du proxy refuse loopback, RFC1918, link-local, ULA IPv6, adresses non spécifiées, CGNAT et metadata, et `NO_PROXY` n'exempte aucune plage privée ; la NetworkPolicy refuse les plages privées IPv4. | **Soft :** le TCP brut ignore `HTTP_PROXY`. |
+| Le LLM ouvre un TCP vers un service du réseau local | Idem ci-dessus. | Même réserve de contrôle soft ; les règles NetworkPolicy IPv6/CGNAT ne font pas partie de ce changement. |
+| Le LLM surcharge l'environnement proxy | `SandboxExecParams` n'a pas de champ egress ; `validateEnv` refuse avec `ErrEnvRejected` les clés proxy et les clés d'aspect identifiant (mot de passe, token, secret…) ; les variables proxy sont injectées par le runner, pas par le modèle. | Aucun à la surface des outils. |
 | Le LLM élargit son propre egress | `allowLocalNetwork` n'existe que dans la config opérateur ; `SandboxExecParams` n'a pas ce champ. | Aucun à la surface des outils. |
 | Le LLM choisit une image de base malveillante | `profile` n'est pas un paramètre d'outil ; les images viennent des overrides/détection et sont vérifiées contre `AllowedImages`. | Aucun à la surface des outils. |
 | Injection de commande | `WithExec(argv)` — pas de shell. `Command` est `[]string` avec `dive,required`. | Une commande que le conteneur exécute via son propre shell (ex. `make`) est le script de build de l'utilisateur. |

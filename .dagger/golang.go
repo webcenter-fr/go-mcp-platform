@@ -14,7 +14,10 @@ const (
 
 // golang returns the upstream Golang module with the repository source. The
 // module derives its base image from the go.mod language version
-// (golang:<version>), so go 1.27 uses the latest patched 1.27 toolchain.
+// (golang:<version>), so the directive pins the exact toolchain patch: the
+// official images set GOTOOLCHAIN=local and cannot float to a newer one. Bump
+// the directive together with the Dockerfile builder images when a
+// standard-library advisory lands.
 // Never call dag.Golang(...).Ci(): it runs gofumpt -w over the whole
 // repository.
 func (m *McpPlatform) golang() *dagger.Golang {

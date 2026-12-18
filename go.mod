@@ -1,6 +1,6 @@
 module github.com/webcenter-fr/go-mcp-platform
 
-go 1.27.0
+go 1.27.5
 
 require (
 	dagger.io/dagger v0.21.12

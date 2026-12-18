@@ -48,6 +48,12 @@ dependencies move with it (eino 0.9.24, Dagger Go SDK 0.21.12, OpenSearch
   unchanged.
 - **Not enabled:** `file_*` tools, `workspace.Store` and its quotas, adk offload
   middleware, and any health-check tool.
+- **Go toolchain floor is 1.27.5.** The `go` directive is `1.27.5` because the
+  standard-library fixes for `encoding/json`, `mime/multipart` and `net/http`
+  reported by `govulncheck` land in that patch. The Dagger Go image and the
+  three Dockerfile builders derive their toolchain from the directive, so all of
+  them move together; official Go images set `GOTOOLCHAIN=local`, so a mismatch
+  fails the build instead of silently downloading a newer toolchain.
 - **Dagger runtime pins are unchanged.** The Go SDK is 0.21.12, but the deployed
   Dagger CLI/engine stays at 0.21.7 and the CI Dagger module at 0.21.10 pending a
   separate, coordinated runtime rollout.

@@ -113,7 +113,7 @@ dependency. To develop against a sibling checkout, create a **gitignored**
 `go.work` at the repository root:
 
 ```
-go 1.27
+go 1.27.5
 
 use .
 use ../eino-ext
